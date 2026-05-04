@@ -1,0 +1,16 @@
+# debug / reference captures (not product)
+/full.pdf
+/my_*.png
+/v14_*.png
+/v18_*.png
+/v26_*.png
+/shopify_*.png
+/sf_scroll/
+
+# claude code local config (user-specific)
+.claude/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+*.swp

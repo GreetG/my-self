@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Greet_G — solo operator. Reverse engineering, web crawlers, distributed systems, AI-native agents, test harness. 逆向工程，网络爬虫，分布式系统，AI 原生代理，测试框架。">
+<meta name="theme-color" content="#0d0d0e">
+<title>Greet_G — Reverse the surface.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,200;0,9..144,300;0,9..144,400;1,9..144,300&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="./styles.css?v=27">
+</head>
+<body>
+
+<!-- Global ambient star field — runs across entire page, fixed -->
+<canvas class="ambient" id="ambientCanvas" aria-hidden="true"></canvas>
+
+<!-- SVG filter defs — used by scroll transitions for jagged "torn-page" edges
+     and to convert outgoing sections into wireframe line-art. -->
+<svg class="fx-defs" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Procedural torn edge: turbulence + displacement makes any clipped edge look ripped/particle-blown -->
+    <filter id="tornEdge" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018 0.035" numOctaves="2" seed="7" stitchTiles="stitch" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="80" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- Wireframe / line-art: high contrast + threshold + tint for the outgoing section as it dissolves -->
+    <filter id="wireframe" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="
+        0.6 0.6 0.6 0 0
+        0.6 0.6 0.6 0 0
+        0.6 0.6 0.6 0 0
+        0   0   0   1 0"/>
+      <feComponentTransfer>
+        <feFuncR type="discrete" tableValues="0 0.1 0.9 1"/>
+        <feFuncG type="discrete" tableValues="0 0.1 0.9 1"/>
+        <feFuncB type="discrete" tableValues="0 0.1 0.85 1"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+</svg>
+
+<div class="progress" aria-hidden="true">
+  <span class="progress__pos" id="progressPos">0x0000</span>
+  <span class="progress__rail"><span class="progress__bar" id="progressBar"></span></span>
+  <span class="progress__max">0xFFFF</span>
+</div>
+
+<header class="nav">
+  <a class="nav__brand" href="#top" aria-label="Home">G_G</a>
+  <a class="nav__jump" href="#contact">contact ↓</a>
+</header>
+
+<main id="top">
+
+  <!-- ─── PIN SCENE: hero + stage stacked sticky inside an extended runway ─
+     User scrolls but visually nothing moves; hero is pinned and the
+     scroll-driven animations play (hero → wireframe + stage clip-path
+     burst with torn-edge filter). Once runway ends user "lands" on stage. -->
+  <div class="scene-pin">
+  <!-- White-pixel transition canvas — overlays sticky scene during burst -->
+  <canvas class="pin-fx" id="pinFx" aria-hidden="true"></canvas>
+  <!-- ─── HERO (Shopify-style void + construction lines + particle canvas) ─── -->
+  <section class="hero" data-section="00">
+    <canvas class="hero__canvas" id="heroCanvas" aria-hidden="true"></canvas>
+    <svg class="construct" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <!-- outer frame -->
+      <rect class="c-line c-outer" x="80" y="50" width="1440" height="800" pathLength="100"/>
+      <!-- center axes -->
+      <line class="c-line c-axis" x1="0" y1="450" x2="1600" y2="450" pathLength="100"/>
+      <line class="c-line c-axis" x1="800" y1="0" x2="800" y2="900" pathLength="100"/>
+      <!-- diagonals -->
+      <line class="c-line c-diag" x1="80" y1="50" x2="1520" y2="850" pathLength="100"/>
+      <line class="c-line c-diag" x1="1520" y1="50" x2="80" y2="850" pathLength="100"/>
+      <!-- (golden-ratio frame removed — was misaligned with the HTML title frame) -->
+      <!-- golden ratio lines -->
+      <line class="c-line c-gold" x1="80" y1="586" x2="1520" y2="586" pathLength="100"/>
+      <line class="c-line c-gold" x1="80" y1="314" x2="1520" y2="314" pathLength="100"/>
+      <line class="c-line c-gold" x1="970" y1="50" x2="970" y2="850" pathLength="100"/>
+      <line class="c-line c-gold" x1="630" y1="50" x2="630" y2="850" pathLength="100"/>
+      <!-- arc / fibonacci feel -->
+      <path class="c-line c-arc" d="M 540 620 A 340 340 0 0 1 880 280" pathLength="100" fill="none"/>
+      <path class="c-line c-arc" d="M 880 280 A 210 210 0 0 1 1090 490" pathLength="100" fill="none"/>
+      <path class="c-line c-arc" d="M 1090 490 A 130 130 0 0 1 960 620" pathLength="100" fill="none"/>
+      <!-- center crosshair dot -->
+      <circle class="c-dot" cx="800" cy="450" r="3"/>
+      <!-- hex coord labels at corners -->
+      <text class="c-label" x="80" y="40" text-anchor="start">0x0000,0x0000</text>
+      <text class="c-label" x="1520" y="40" text-anchor="end">0xFFFF,0x0000</text>
+      <text class="c-label" x="80" y="880" text-anchor="start">0x0000,0xFFFF</text>
+      <text class="c-label" x="1520" y="880" text-anchor="end">0xFFFF,0xFFFF</text>
+      <text class="c-label" x="800" y="40" text-anchor="middle">[ ROOT NODE · 0x7FF6 ]</text>
+    </svg>
+
+    <div class="hero__inner">
+      <small class="hero__corner hero__corner--tl">
+        <span>00</span> <span class="dim">—</span> <span>SOLO OPERATOR</span> <span class="dim">·</span> <span>独立操盘者</span>
+      </small>
+      <small class="hero__corner hero__corner--tr">
+        GREET_G <span class="dim">/</span> greetg131<span class="dim">@</span>gmail.com
+      </small>
+
+      <div class="hero__center">
+        <div class="hero__frame">
+          <h1 class="hero__title" data-split>
+            <span class="line">Reverse</span>
+            <span class="line"><em>the surface.</em></span>
+          </h1>
+        </div>
+        <p class="hero__zh" data-reveal>解构表层。</p>
+        <p class="hero__lead" data-reveal>
+          逆向工程 · 网络爬虫 · 分布式系统 · AI 原生代理 · 测试框架
+        </p>
+      </div>
+
+      <small class="hero__corner hero__corner--bl">
+        <span>scroll</span> <span class="dim">·</span> <span>滚动</span> <span class="hero__arrow">↓</span>
+      </small>
+      <small class="hero__corner hero__corner--br">
+        REV. <span class="dim">2026</span> <span class="dim">·</span> CTRL+L
+      </small>
+    </div>
+  </section>
+
+  <!-- ─── STAGE 0x01 (data wall — RE / crawler dashboard, no image) ──── -->
+  <section class="stage" data-stage="01" data-reveal>
+    <!-- continuation grid: same construction-line vocabulary as hero -->
+    <svg class="stage__bg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <pattern id="dashGrid" width="80" height="80" patternUnits="userSpaceOnUse">
+          <path d="M 80 0 L 0 0 0 80" fill="none" stroke="currentColor" stroke-width="0.4"/>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#dashGrid)" opacity="0.08"/>
+      <line class="c-line c-axis" x1="0" y1="450" x2="1600" y2="450" pathLength="100"/>
+      <line class="c-line c-axis" x1="800" y1="0" x2="800" y2="900" pathLength="100"/>
+    </svg>
+
+    <div class="stage__corner stage__corner--tl">// 0x7FF6 · ENTRY POINT</div>
+    <div class="stage__corner stage__corner--tr">live <span class="dim">·</span> stream <span class="stage__pulse"></span></div>
+    <div class="stage__corner stage__corner--bl">[ <span class="dim">ROOT NODE</span> ] · 解构表层</div>
+    <div class="stage__corner stage__corner--br">[ <span class="dim">CONNECTED</span> ] · 24 nodes · 84ms</div>
+
+    <div class="dash">
+
+      <article class="dash__panel dash__title">
+        <span class="dash__hex">// 0x01 · ENTRY POINT</span>
+        <h2 class="stage__title" data-split>
+          <span class="line">Reverse</span>
+          <span class="line">Engineering<em>.</em></span>
+        </h2>
+        <p class="stage__zh">逆向工程</p>
+        <p class="stage__sub">Binary triage · protocol reconstruction · runtime hooking — JS, native, mobile.</p>
+      </article>
+
+      <article class="dash__panel dash__metric">
+        <header><span>NODES</span> <span class="dim">· 节点 · 24h</span></header>
+        <div class="dash__num" data-count="12845">0</div>
+        <footer><span class="up">↑ 12.4%</span> <span class="dim">· 0xC8</span></footer>
+      </article>
+
+      <article class="dash__panel dash__metric">
+        <header><span>SUCCESS</span> <span class="dim">· 成功率</span></header>
+        <div class="dash__num"><span data-count="98.7" data-decimals="1">0.0</span><span class="dash__num-unit">%</span></div>
+        <footer><span class="up">↑ 0.3%</span> <span class="dim">· 24h</span></footer>
+      </article>
+
+      <article class="dash__panel dash__chart">
+        <header><span>THROUGHPUT</span> <span class="dim">· req/s · 1h</span></header>
+        <svg class="spark" viewBox="0 0 200 60" preserveAspectRatio="none">
+          <path class="spark__fill" d="M0 60 L0 38 L20 30 L40 36 L60 22 L80 28 L100 14 L120 18 L140 8 L160 16 L180 10 L200 4 L200 60 Z" fill="currentColor" fill-opacity="0.08"/>
+          <path class="spark__line" d="M0 38 L20 30 L40 36 L60 22 L80 28 L100 14 L120 18 L140 8 L160 16 L180 10 L200 4" fill="none" stroke="currentColor" stroke-width="1" pathLength="100"/>
+          <circle class="spark__head" cx="200" cy="4" r="3" fill="currentColor"/>
+        </svg>
+        <footer><span class="dash__num-sm" data-count="8210000">0</span><span class="dim"> req · 24h</span></footer>
+      </article>
+
+      <article class="dash__panel dash__log">
+        <header><span>STREAM</span> <span class="dim">· 抓包流</span></header>
+        <pre class="dash__log-body" id="logStream"></pre>
+      </article>
+
+      <article class="dash__panel dash__mesh">
+        <header><span>MESH</span> <span class="dim">· 拓扑</span></header>
+        <svg class="mesh-mini" viewBox="0 0 200 140" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="0.6" fill="none" opacity="0.5">
+            <line x1="20" y1="30" x2="60" y2="50"/>
+            <line x1="60" y1="50" x2="100" y2="30"/>
+            <line x1="100" y1="30" x2="140" y2="60"/>
+            <line x1="140" y1="60" x2="180" y2="40"/>
+            <line x1="60" y1="50" x2="100" y2="90"/>
+            <line x1="100" y1="90" x2="140" y2="60"/>
+            <line x1="100" y1="90" x2="80" y2="120"/>
+            <line x1="100" y1="90" x2="120" y2="120"/>
+            <line x1="20" y1="30" x2="60" y2="100"/>
+            <line x1="60" y1="100" x2="100" y2="90"/>
+          </g>
+          <g fill="currentColor">
+            <circle cx="20" cy="30" r="1.8"/>
+            <circle cx="60" cy="50" r="1.8"/>
+            <circle cx="100" cy="30" r="1.8"/>
+            <circle cx="140" cy="60" r="1.8"/>
+            <circle cx="180" cy="40" r="1.8"/>
+            <circle cx="60" cy="100" r="1.8"/>
+            <circle cx="100" cy="90" r="2.5" class="mesh-mini__hot"/>
+            <circle cx="80" cy="120" r="1.8"/>
+            <circle cx="120" cy="120" r="1.8"/>
+          </g>
+        </svg>
+        <footer><span class="dim">24 active · </span><span class="up">peer-to-peer</span></footer>
+      </article>
+
+      <article class="dash__panel dash__hex">
+        <header><span>HEX</span> <span class="dim">· 0x7FF6</span></header>
+        <pre class="dash__hex-body" id="hexStream"><span class="dash__caret"></span></pre>
+      </article>
+
+    </div>
+  </section>
+  </div><!-- /.scene-pin -->
+
+  <!-- ─── MARQUEE ──────────────────────────────────── -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee__track" id="marqueeTrack">
+      <span>// REVERSE ENGINEERING</span><span class="dim">协议复原</span>
+      <span>// HEADLESS INFRA</span><span class="dim">指纹工程</span>
+      <span>// DISTRIBUTED CRAWLING</span><span class="dim">分片队列</span>
+      <span>// AI-NATIVE AGENTS</span><span class="dim">工具使用型 LLM</span>
+      <span>// VIBE CODING</span><span class="dim">杠杆 · 套利</span>
+      <span>// TEST HARNESS</span><span class="dim">模糊测试</span>
+      <span>// REVERSE ENGINEERING</span><span class="dim">协议复原</span>
+      <span>// HEADLESS INFRA</span><span class="dim">指纹工程</span>
+      <span>// DISTRIBUTED CRAWLING</span><span class="dim">分片队列</span>
+      <span>// AI-NATIVE AGENTS</span><span class="dim">工具使用型 LLM</span>
+      <span>// VIBE CODING</span><span class="dim">杠杆 · 套利</span>
+      <span>// TEST HARNESS</span><span class="dim">模糊测试</span>
+    </div>
+  </div>
+
+  <!-- ─── 01 MANIFESTO ─────────────────────────────── -->
+  <section class="block manifesto" data-section="01" data-numeral="01">
+    <header class="block__head">
+      <span class="block__index">01</span>
+      <span class="block__label">Manifesto</span>
+      <span class="block__label-zh">立场</span>
+    </header>
+
+    <div class="manifesto__grid">
+      <div class="manifesto__text">
+        <h2 class="block__title" data-split><span class="line">Tools over services.</span><span class="line"><em>Primitives over platforms.</em></span></h2>
+        <div class="block__body">
+          <p data-reveal>I write code with leverage in mind. AI as a co-pilot — not a chaperone. Static analysis before runtime, primitives before platforms, contracts before frameworks. The point is to see one layer deeper than the surface presents.</p>
+          <p class="zh" data-reveal>代码以杠杆为先。AI 是副驾驶，不是监工。静态先于运行时，原语先于平台，契约先于框架。目的是看穿表层下方的那一层。</p>
+        </div>
+      </div>
+
+      <aside class="editor" aria-hidden="true" data-reveal>
+        <header class="editor__head">
+          <span class="editor__dots"><i></i><i></i><i></i></span>
+          <span class="editor__tab"><span class="dot dot--accent"></span>vibe_coding.py</span>
+          <span class="editor__tab editor__tab--inactive">harness.py</span>
+          <span class="editor__sig">utf-8 · LF</span>
+        </header>
+        <pre class="editor__body" id="editorBody"></pre>
+        <footer class="editor__foot">
+          <span class="dim">PYTHON 3.12</span>
+          <span><i class="dot"></i> harness</span>
+          <span class="dim">ln 14 · col 1</span>
+        </footer>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ─── divider ─── -->
+  <div class="divider" aria-hidden="true" data-reveal>
+    <svg viewBox="0 0 1200 80" preserveAspectRatio="none">
+      <path class="d-line d-main" d="M0 40 L1200 40" pathLength="100"/>
+      <path class="d-line d-tick" d="M120 20 L120 60" pathLength="100"/>
+      <path class="d-line d-tick" d="M340 20 L340 60" pathLength="100"/>
+      <path class="d-line d-tick" d="M560 14 L560 66" pathLength="100"/>
+      <path class="d-line d-tick" d="M780 20 L780 60" pathLength="100"/>
+      <path class="d-line d-tick" d="M1000 20 L1000 60" pathLength="100"/>
+      <path class="d-line d-arc" d="M460 40 Q 600 -10 740 40" pathLength="100" fill="none"/>
+      <path class="d-line d-arc" d="M460 40 Q 600 90 740 40" pathLength="100" fill="none"/>
+      <circle class="d-dot" cx="600" cy="40" r="3"/>
+    </svg>
+    <span class="divider__label"><span>0x002A</span><span class="dim">// section break</span><span>0x002F</span></span>
+  </div>
+
+  <!-- ─── 02 VIBE ──────────────────────────────────── -->
+  <section class="block vibe" data-section="02" data-numeral="02">
+    <header class="block__head">
+      <span class="block__index">02</span>
+      <span class="block__label">Vibe</span>
+      <span class="block__label-zh">调性</span>
+    </header>
+    <h2 class="block__title" data-split>The <em>visual</em> language.</h2>
+    <p class="block__body" data-reveal>
+      Four moods. One operator. 调性 · 视觉语言 —— 黑底烫金、衬线 + mono、克制 + 信息密度。
+    </p>
+
+    <div class="vibe__grid">
+      <figure class="vibe__card" data-reveal>
+        <div class="vibe__media">
+          <img src="./assets/banner-reverse.png" alt="逆向工程 / Reverse Engineering" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <span class="vibe__hex">0x01</span>
+          <span class="vibe__title">Reverse Engineering</span>
+          <span class="vibe__zh">逆向工程</span>
+        </figcaption>
+      </figure>
+
+      <figure class="vibe__card" data-reveal>
+        <div class="vibe__media">
+          <img src="./assets/banner-crawler.png" alt="爬虫开发 / Web Scraping" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <span class="vibe__hex">0x02</span>
+          <span class="vibe__title">Web Scraping</span>
+          <span class="vibe__zh">爬虫开发</span>
+        </figcaption>
+      </figure>
+
+      <figure class="vibe__card" data-reveal>
+        <div class="vibe__media">
+          <img src="./assets/banner-vibe.png" alt="VIBE CODING" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <span class="vibe__hex">0x03</span>
+          <span class="vibe__title">Vibe Coding</span>
+          <span class="vibe__zh">让灵感流动 · 让代码成形</span>
+        </figcaption>
+      </figure>
+
+      <figure class="vibe__card" data-reveal>
+        <div class="vibe__media">
+          <img src="./assets/banner-ai.png" alt="AI VIBE CODING" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <span class="vibe__hex">0x04</span>
+          <span class="vibe__title">AI Vibe Coding</span>
+          <span class="vibe__zh">以自然语言为灵感 · 创造梦想的代码</span>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ─── 03 WORKFLOW ──────────────────────────────── -->
+  <section class="block workflow" data-section="03" data-numeral="03">
+    <header class="block__head">
+      <span class="block__index">03</span>
+      <span class="block__label">Workflow</span>
+      <span class="block__label-zh">工作流</span>
+    </header>
+    <h2 class="block__title" data-split>Idea · Plan · Code · Test · <em>Improve</em>.</h2>
+    <p class="block__body" data-reveal>
+      想法 · 规划 · 生成 · 验证 · 迭代 —— harness 闭环驱动每个回路。
+    </p>
+
+    <div class="flow" data-reveal>
+      <ol class="flow__steps">
+        <li class="flow__step">
+          <span class="flow__num">01</span>
+          <span class="flow__label">IDEA</span>
+          <span class="flow__zh">想法 / 信号</span>
+          <span class="flow__op">capture_signal()</span>
+        </li>
+        <li class="flow__step">
+          <span class="flow__num">02</span>
+          <span class="flow__label">AI PLAN</span>
+          <span class="flow__zh">分解 / 规划</span>
+          <span class="flow__op">plan(idea)</span>
+        </li>
+        <li class="flow__step">
+          <span class="flow__num">03</span>
+          <span class="flow__label">CODE</span>
+          <span class="flow__zh">生成 / 实现</span>
+          <span class="flow__op">generate(spec)</span>
+        </li>
+        <li class="flow__step">
+          <span class="flow__num">04</span>
+          <span class="flow__label">TEST</span>
+          <span class="flow__zh">验证 / 模糊</span>
+          <span class="flow__op">harness.run()</span>
+        </li>
+        <li class="flow__step flow__step--last">
+          <span class="flow__num">05</span>
+          <span class="flow__label">IMPROVE</span>
+          <span class="flow__zh">迭代 / 收敛</span>
+          <span class="flow__op">improve(fail)</span>
+        </li>
+      </ol>
+      <div class="flow__loop" aria-hidden="true">
+        <svg viewBox="0 0 1000 60" preserveAspectRatio="none">
+          <path d="M 970 4 Q 970 50 700 50 L 220 50 Q 30 50 30 4" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4"/>
+          <polygon points="22,4 38,4 30,-4" fill="currentColor"/>
+        </svg>
+        <span class="flow__loop-text">harness · feedback loop · 反馈回路</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── divider ─── -->
+  <div class="divider" aria-hidden="true" data-reveal>
+    <svg viewBox="0 0 1200 80" preserveAspectRatio="none">
+      <path class="d-line d-main" d="M0 40 L1200 40" pathLength="100"/>
+      <path class="d-line d-tick" d="M200 24 L200 56" pathLength="100"/>
+      <path class="d-line d-tick" d="M400 18 L400 62" pathLength="100"/>
+      <path class="d-line d-tick" d="M800 18 L800 62" pathLength="100"/>
+      <path class="d-line d-tick" d="M1000 24 L1000 56" pathLength="100"/>
+      <path class="d-line d-cross" d="M580 20 L620 60" pathLength="100"/>
+      <path class="d-line d-cross" d="M620 20 L580 60" pathLength="100"/>
+      <circle class="d-dot" cx="600" cy="40" r="2.5"/>
+    </svg>
+    <span class="divider__label"><span>0x008C</span><span class="dim">// section break</span><span>0x009F</span></span>
+  </div>
+
+  <!-- ─── 04 ARSENAL ───────────────────────────────── -->
+  <section class="block" data-section="04" data-numeral="04">
+    <header class="block__head">
+      <span class="block__index">04</span>
+      <span class="block__label">Arsenal</span>
+      <span class="block__label-zh">兵器谱</span>
+    </header>
+    <h2 class="block__title" data-split>What I <em>build</em> with.</h2>
+    <ul class="arsenal">
+
+      <li class="arsenal__item" data-reveal>
+        <div class="arsenal__top">
+          <div class="arsenal__num">0x01</div>
+          <div class="arsenal__icon">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.2">
+              <polyline points="11 9 5 16 11 23"/>
+              <polyline points="21 9 27 16 21 23"/>
+              <line x1="18" y1="6" x2="14" y2="26"/>
+            </svg>
+          </div>
+        </div>
+        <h3>Reverse Engineering<span>逆向工程</span></h3>
+        <p>Binary triage, protocol reconstruction, runtime hooking — JS, native, mobile.</p>
+        <p class="zh">二进制定位，协议复原，运行时挂钩 —— JS、原生、移动端。</p>
+      </li>
+
+      <li class="arsenal__item" data-reveal>
+        <div class="arsenal__top">
+          <div class="arsenal__num">0x02</div>
+          <div class="arsenal__icon">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.2">
+              <circle cx="16" cy="16" r="4"/>
+              <circle cx="16" cy="16" r="9"/>
+              <circle cx="16" cy="16" r="14"/>
+              <line x1="16" y1="2" x2="16" y2="30"/>
+              <line x1="2" y1="16" x2="30" y2="16"/>
+              <line x1="6" y1="6" x2="26" y2="26"/>
+              <line x1="26" y1="6" x2="6" y2="26"/>
+            </svg>
+          </div>
+        </div>
+        <h3>Crawler &amp; Anti-bot<span>爬虫与对抗</span></h3>
+        <p>Headless infrastructure, fingerprint engineering, captcha bypass at scale.</p>
+        <p class="zh">无头基础设施，指纹工程，规模化验证码绕过。</p>
+      </li>
+
+      <li class="arsenal__item" data-reveal>
+        <div class="arsenal__top">
+          <div class="arsenal__num">0x03</div>
+          <div class="arsenal__icon">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.2">
+              <circle cx="8" cy="8" r="2.5"/>
+              <circle cx="24" cy="8" r="2.5"/>
+              <circle cx="16" cy="24" r="2.5"/>
+              <circle cx="16" cy="16" r="2.5"/>
+              <line x1="9.7" y1="9.5" x2="14.5" y2="14.5"/>
+              <line x1="22.3" y1="9.5" x2="17.5" y2="14.5"/>
+              <line x1="16" y1="18.5" x2="16" y2="21.5"/>
+              <line x1="10" y1="8" x2="22" y2="8"/>
+            </svg>
+          </div>
+        </div>
+        <h3>Distributed Systems<span>分布式系统</span></h3>
+        <p>Job scheduling, sharded queues, eventual consistency in production.</p>
+        <p class="zh">任务调度，分片队列，生产环境最终一致性。</p>
+      </li>
+
+      <li class="arsenal__item" data-reveal>
+        <div class="arsenal__top">
+          <div class="arsenal__num">0x04</div>
+          <div class="arsenal__icon">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.2">
+              <rect x="6" y="6" width="20" height="20" rx="2"/>
+              <line x1="11" y1="6" x2="11" y2="2"/>
+              <line x1="16" y1="6" x2="16" y2="2"/>
+              <line x1="21" y1="6" x2="21" y2="2"/>
+              <line x1="11" y1="30" x2="11" y2="26"/>
+              <line x1="16" y1="30" x2="16" y2="26"/>
+              <line x1="21" y1="30" x2="21" y2="26"/>
+              <line x1="6" y1="11" x2="2" y2="11"/>
+              <line x1="6" y1="16" x2="2" y2="16"/>
+              <line x1="6" y1="21" x2="2" y2="21"/>
+              <line x1="30" y1="11" x2="26" y2="11"/>
+              <line x1="30" y1="16" x2="26" y2="16"/>
+              <line x1="30" y1="21" x2="26" y2="21"/>
+              <circle cx="16" cy="16" r="3"/>
+            </svg>
+          </div>
+        </div>
+        <h3>AI-Native Agents<span>AI 原生代理</span></h3>
+        <p>Tool-using LLMs, retrieval, structured output, deterministic glue.</p>
+        <p class="zh">工具使用型 LLM，检索，结构化输出，确定性粘合层。</p>
+      </li>
+
+      <li class="arsenal__item arsenal__item--wide" data-reveal>
+        <div class="arsenal__top">
+          <div class="arsenal__num">0x05</div>
+          <div class="arsenal__icon">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.2">
+              <path d="M16 3 L27 7 V15 C27 22 22 27 16 29 C10 27 5 22 5 15 V7 Z"/>
+              <polyline points="11 16 14 19 21 12"/>
+            </svg>
+          </div>
+        </div>
+        <h3>Test Harness<span>测试框架</span></h3>
+        <p>Fuzzing, regression suites, runtime monitoring — wired into everything above.</p>
+        <p class="zh">模糊测试，回归套件，运行时监控 —— 贯穿上方所有系统。</p>
+      </li>
+
+    </ul>
+  </section>
+
+  <!-- ─── 05 SELECTED ──────────────────────────────── -->
+  <section class="block" data-section="05" data-numeral="05">
+    <header class="block__head">
+      <span class="block__index">05</span>
+      <span class="block__label">Selected</span>
+      <span class="block__label-zh">选录</span>
+    </header>
+    <h2 class="block__title" data-split>Field <em>notes.</em></h2>
+
+    <ul class="work">
+      <li class="work__item" data-reveal>
+        <div class="work__thumb work__thumb--a" aria-hidden="true">
+          <span class="work__thumb-num">01</span>
+          <svg viewBox="0 0 200 120" preserveAspectRatio="none">
+            <defs>
+              <pattern id="dots1" width="8" height="8" patternUnits="userSpaceOnUse">
+                <circle cx="1.5" cy="1.5" r="1" fill="currentColor"/>
+              </pattern>
+            </defs>
+            <rect width="200" height="120" fill="url(#dots1)"/>
+            <line x1="0" y1="60" x2="200" y2="60" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"/>
+          </svg>
+        </div>
+        <div class="work__meta"><span>2026</span><span class="dim">WIP</span></div>
+        <div class="work__body">
+          <h3>// project_one<span>项目一</span></h3>
+          <p>Replace with a one-line description of an actual shipped piece of work.</p>
+        </div>
+      </li>
+
+      <li class="work__item" data-reveal>
+        <div class="work__thumb work__thumb--b" aria-hidden="true">
+          <span class="work__thumb-num">02</span>
+          <svg viewBox="0 0 200 120" preserveAspectRatio="none">
+            <g fill="none" stroke="currentColor" stroke-width="1">
+              <circle cx="100" cy="60" r="20"/>
+              <circle cx="100" cy="60" r="35"/>
+              <circle cx="100" cy="60" r="50"/>
+            </g>
+            <line x1="0" y1="60" x2="200" y2="60" stroke="currentColor" stroke-width="1"/>
+          </svg>
+        </div>
+        <div class="work__meta"><span>2025</span><span class="dim">shipped</span></div>
+        <div class="work__body">
+          <h3>// project_two<span>项目二</span></h3>
+          <p>Replace with a one-line description of an actual shipped piece of work.</p>
+        </div>
+      </li>
+
+      <li class="work__item" data-reveal>
+        <div class="work__thumb work__thumb--c" aria-hidden="true">
+          <span class="work__thumb-num">03</span>
+          <svg viewBox="0 0 200 120" preserveAspectRatio="none">
+            <g stroke="currentColor" stroke-width="0.8" fill="none">
+              <line x1="0" y1="20" x2="200" y2="20"/>
+              <line x1="0" y1="40" x2="200" y2="40"/>
+              <line x1="0" y1="60" x2="200" y2="60"/>
+              <line x1="0" y1="80" x2="200" y2="80"/>
+              <line x1="0" y1="100" x2="200" y2="100"/>
+              <line x1="60" y1="0" x2="60" y2="120"/>
+              <line x1="120" y1="0" x2="120" y2="120"/>
+            </g>
+            <rect x="40" y="50" width="40" height="20" fill="currentColor" opacity="0.6"/>
+            <rect x="100" y="30" width="40" height="60" fill="currentColor" opacity="0.3"/>
+          </svg>
+        </div>
+        <div class="work__meta"><span>2025</span><span class="dim">shipped</span></div>
+        <div class="work__body">
+          <h3>// project_three<span>项目三</span></h3>
+          <p>Replace with a one-line description of an actual shipped piece of work.</p>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <!-- ─── divider ─── -->
+  <div class="divider" aria-hidden="true" data-reveal>
+    <svg viewBox="0 0 1200 80" preserveAspectRatio="none">
+      <path class="d-line d-main" d="M0 40 L1200 40" pathLength="100"/>
+      <path class="d-line d-tick" d="M150 22 L150 58" pathLength="100"/>
+      <path class="d-line d-tick" d="M300 22 L300 58" pathLength="100"/>
+      <path class="d-line d-tick" d="M900 22 L900 58" pathLength="100"/>
+      <path class="d-line d-tick" d="M1050 22 L1050 58" pathLength="100"/>
+      <path class="d-line d-arc" d="M540 40 a 60 30 0 0 1 120 0" pathLength="100" fill="none"/>
+      <path class="d-line d-arc" d="M540 40 a 60 30 0 0 0 120 0" pathLength="100" fill="none"/>
+      <circle class="d-dot" cx="600" cy="40" r="2.5"/>
+    </svg>
+    <span class="divider__label"><span>0xFFE0</span><span class="dim">// final transmission</span><span>0xFFFE</span></span>
+  </div>
+
+  <!-- ─── 06 CONTACT ───────────────────────────────── -->
+  <section id="contact" class="block contact" data-section="06" data-numeral="06">
+    <header class="block__head">
+      <span class="block__index">06</span>
+      <span class="block__label">Contact</span>
+      <span class="block__label-zh">联络</span>
+    </header>
+
+    <div class="boot" aria-hidden="true" data-reveal>
+      <div class="boot__line"><span class="boot__prompt">&gt;</span> system.init()<span class="boot__ok">&nbsp;[ok]</span></div>
+      <div class="boot__line"><span class="boot__prompt">&gt;</span> modules.load(reverse, crawler, distributed, ai, harness)<span class="boot__ok">&nbsp;[ok]</span></div>
+      <div class="boot__line"><span class="boot__prompt">&gt;</span> harness.start()<span class="boot__ok">&nbsp;[ok]</span></div>
+      <div class="boot__line"><span class="boot__prompt">&gt;</span> ready.</div>
+    </div>
+
+    <h2 class="block__title contact__title" data-reveal>
+      <span class="contact__prompt">$</span>
+      <a href="mailto:greetg131@gmail.com">mailto: greetg131@gmail.com</a>
+    </h2>
+    <p class="contact__hint" data-reveal>
+      Selective on inbound. RE / scraping / agents / leverage plays welcome.<br>
+      <span class="zh">入站择优。逆向 / 爬虫 / 代理 / 套利相关优先。</span>
+    </p>
+  </section>
+
+</main>
+
+<footer class="foot" aria-hidden="true">
+  <span class="foot__l">© <span id="year">2026</span> · GREET_G</span>
+  <span class="foot__c">// END OF FILE</span>
+  <span class="foot__r">0xFFFE</span>
+</footer>
+
+<div class="cursor" id="cursor" aria-hidden="true">
+  <span class="cursor__label" id="cursorLabel">0x000 0x000</span>
+</div>
+
+<script src="https://unpkg.com/lenis@1.1.20/dist/lenis.min.js"></script>
+<script src="./script.js?v=27"></script>
+</body>
+</html>
